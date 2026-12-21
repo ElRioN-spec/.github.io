@@ -287,7 +287,7 @@ canvas { display: block; pointer-events: none; }
 <a class="skip" href="#content">Skip to content</a>
 <div class="progress" aria-hidden="true"></div>
 <canvas class="dust" data-view="dust" aria-hidden="true"></canvas>
-<button class="gear" type="button" aria-label="Настройки оформления" aria-expanded="false" aria-controls="panel">⚙&#xFE0E;</button>
+<button class="gear" type="button" hidden aria-label="Настройки оформления" aria-expanded="false" aria-controls="panel">⚙&#xFE0E;</button>
 
 <main id="content" tabindex="-1" style="outline:0">
   <!-- HERO: текст подставляется из CONFIG -->
@@ -492,10 +492,12 @@ async function copy(text, ok) {
    2. НАСТРОЙКИ + localStorage
    Если CONFIG.settings в коде изменился, старые сохранения сбрасываются.
    ================================================================ */
+// Панель ⚙ есть только у владельца: когда файл открыт с компьютера, а не с сайта.
+const OWNER = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname);
 const STORE = "bio-settings";
 const DEFAULTS = JSON.stringify(CONFIG.settings);
 let S = clone(CONFIG.settings);
-try {
+if (OWNER) try {
   const saved = JSON.parse(localStorage.getItem(STORE));
   if (saved && saved.base === DEFAULTS) S = { ...S, ...saved.s, fx: { ...S.fx, ...saved.s.fx } };
 } catch {}
@@ -614,7 +616,7 @@ function loadPhoto(src) {
       const c = el("canvas"); c.width = Math.max(1, img.width * k); c.height = Math.max(1, img.height * k);
       const x = c.getContext("2d"); x.drawImage(img, 0, 0, c.width, c.height);
       try { x.getImageData(0, 0, 1, 1); res(c); }
-      catch { toast("фото читаются только с сервера: добавь их через ⚙"); res(null); }
+      catch { if (OWNER) toast("фото читаются только с сервера: добавь их через ⚙"); res(null); }
     };
     img.onerror = () => { console.warn("Фото не найдено:", src.slice(0, 80)); res(null); };
     img.src = src;
@@ -1224,7 +1226,7 @@ function onScroll() {
    ================================================================ */
 renderContent();
 views = [...document.querySelectorAll("canvas[data-view]")].map(c => new View(c));
-apply(); buildPanel(); scramble(); play(); onScroll();
+apply(); scramble(); play(); onScroll();
 
 // рисуем только то, что видно на экране
 const seen = new IntersectionObserver(es => es.forEach(e => {
@@ -1251,11 +1253,17 @@ addEventListener("pointercancel", () => mouse.target = 0);
 document.addEventListener("visibilitychange", play);
 reduceMq.addEventListener("change", () => { play(); apply(); });
 
+if (OWNER) {
+buildPanel();
+$(".gear").hidden = false;
 $(".gear").addEventListener("click", () => togglePanel(!$("#panel").classList.contains("on")));
 $("#panel-close").addEventListener("click", () => togglePanel(false));
 addEventListener("keydown", e => { if (e.key === "Escape" && $("#panel").classList.contains("on")) togglePanel(false); });
 addEventListener("dragover", e => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); });
 addEventListener("drop", e => { if (e.dataTransfer.files.length) { e.preventDefault(); addPhotos(e.dataTransfer.files); } });
+} else {
+  $(".gear").remove(); $("#panel").remove();
+}
 </script>
 </body>
 </html>
